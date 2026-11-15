@@ -1,7 +1,9 @@
 extends Node
-## Directs the three-minute trailer: a showcase, with no fighting. It visits the
+## Directs the four-minute trailer: a showcase, with no fighting. It visits the
 ## arenas, parades their enemies and bosses, then scrolls past every weapon and
-## every hero, then the shop's exclusive guns, heroes and dances, Le Créateur and the fight mode, with title cards on top. Nothing of the game itself runs here:
+## every hero, then the shop's exclusive guns, heroes and dances, Le Créateur, the fight mode,
+## the story, the races, the cards, the pets, then the survival mode, the battle
+## royale, the raid, season 4 of the anime and the new cards, with title cards on top. Nothing of the game itself runs here:
 ## the director only borrows its scenes and models.
 ##
 ## Rendered by .github/workflows/trailer.yml with Godot's movie mode:
@@ -9,7 +11,7 @@ extends Node
 ## The music is laid over the picture afterwards, by the same workflow.
 
 const URL := "overclock.randomlabs.dev"
-const DURATION := 231.4
+const DURATION := 258.4
 ## Room between two pets on their shot.
 const PET_SPACING := 1.6
 ## The heroes of the story mode, for its shot.
@@ -144,6 +146,11 @@ var _logo_sparks := CPUParticles2D.new()
 var _embers := CPUParticles3D.new()
 ## Mirror world under the hall's floor: a copy of each item on show, flipped.
 var _mirror: Node3D
+## The survival shot's island, and its sky and sun (night falls on them).
+var _survival: SurvivalWorld
+var _survival_sky: ProceduralSkyMaterial
+var _survival_environment: Environment
+var _survival_sun: DirectionalLight3D
 ## Item on show -> its reflection, which copies its movement every frame.
 var _twins := {}
 ## Light band sweeping over the items on show (see GLINT_SHADER).
@@ -420,11 +427,63 @@ func _run() -> void:
 	_show_caption("NOUVEAU · ANIMAUX DE COMPAGNIE", "%d COMPAGNONS" % (Pets.LIST.size() - 1), 4.0)
 	await _until(226.0)
 
+	# 226.0 s: the survival mode. A camp on the island by day, then the night
+	# and its shadows.
+	var camp := _load_survival()
+	_flash()
+	_dolly(_above(camp, Vector3(5, 3.6, 6.5)), _above(camp, Vector3(3.6, 2.6, 5.0)), camp + Vector3(-1, 0.8, 0), camp + Vector3(-0.5, 1.0, 0), 7.0)
+	_show_caption("NOUVEAU · MODE SURVIE", "RÉCOLTE · CRAFT · CONSTRUIS", 3.3)
+	await _until(229.5)
+	_survival_night(1.2)
+	_shadows(camp)
+	_show_caption("JOUR 10 MIN · NUIT 4 MIN", "TIENS LA NUIT", 3.3)
+	await _until(233.0)
+
+	# 233.0 s: the battle royale, its island and the storm closing in.
+	_clear()
+	var island: Node3D = load("res://scenes/arenas/island.tscn").instantiate()
+	island.name = "Arena"
+	_set.add_child(island)
+	var storm := StormZone.new()
+	_set.add_child(storm)
+	storm.set_physics_process(false)
+	storm.create_tween().tween_property(storm, "scale", Vector3(20, 1, 20), 5.0).from(Vector3(46, 1, 46)) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_flash()
+	_orbit(Vector3(0, 0, 0), 16.0, 44.0, 0.5, 0.12)
+	_show_caption("NOUVEAU · BATTLE ROYALE", "24 COMBATTANTS · UNE ZONE", 4.6)
+	await _until(238.0)
+
+	# 238.0 s: the raid's Léviathan, in the abyss.
+	_load_scene("abyss")
+	_flash()
+	_present_boss(Boss.Kind.LEVIATHAN, 4.8)
+	_show_caption("NOUVEAU · RAID", "LE LÉVIATHAN", 4.4)
+	await _until(243.0)
+
+	# 243.0 s: season 4 of the anime: the squad meets its doubles, Le Reflet
+	# behind them.
+	_load_scene("mirror")
+	_flash()
+	_face_doubles()
+	_show_caption("ANIME · SAISON 4", "LES MIROIRS", 4.6)
+	await _until(248.0)
+
+	# 248.0 s: the cards in their new finishes.
+	_build_showroom()
+	_flash()
+	_dolly(Vector3(0, 1.4, 6), Vector3(0, 1.4, 5.5), Vector3(0, 1.2, 0), Vector3(0, 1.2, 0), 5.0)
+	_show_variant_cards()
+	_show_caption("NOUVEAU · CARTES CHROMATIQUES", "RARETÉ COSMIQUE · FUSION", 4.6)
+	await _until(253.0)
+	for child in _cards_layer.get_children():
+		child.queue_free()
+
 	# End card.
 	_fade_shade(1.0, 0.9)
-	await _until(227.1)
+	await _until(254.1)
 	_end_sparks.emitting = true
-	_show_title("%s\nSUR ANDROID ET DANS LE NAVIGATEUR\n\nHISTOIRE · COMBAT · COOP WI-FI · 7 ARÈNES\n%d ARMES · %d HÉROS · %d CARTES" % [
+	_show_title("%s\nSUR ANDROID ET DANS LE NAVIGATEUR\n\nHISTOIRE · SURVIE · BATTLE ROYALE · RAID · COOP WI-FI\n%d ARMES · %d HÉROS · %d CARTES" % [
 			URL, Loadout.WEAPONS.size(), Loadout.CHARACTERS.size(), Cards.CATALOG.size()], 4.3, true)
 	await _until(DURATION)
 	get_tree().quit()
@@ -492,6 +551,29 @@ func _show_cards() -> void:
 		_cards_layer.add_child(view)
 		var tween := view.create_tween()
 		tween.tween_interval(0.15 * rarity)
+		tween.tween_property(view, "modulate:a", 1.0, 0.3)
+		tween.parallel().tween_property(view, "position:y", view.position.y, 0.4).from(view.position.y + 120.0) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A card of each new finish fanned out: chromatic, gold, and the cosmic
+## ones under their stars.
+func _show_variant_cards() -> void:
+	var shown := [["card_kunoichi", "chroma"], ["card_cosmic_titan", ""], ["card_titan_mk2", "gold"],
+			["card_cosmic_squad", "chroma"], ["card_volcano", "chroma"]]
+	var screen := get_viewport().get_visible_rect().size
+	var card_size := Vector2(250, 250 / CardView.ASPECT)
+	for index in shown.size():
+		var view := CardView.new(Cards.find(shown[index][0]), true, 0, shown[index][1])
+		view.size = card_size
+		view.pivot_offset = card_size / 2.0
+		var slot := index - 2.0
+		view.position = Vector2(screen.x / 2.0 - card_size.x / 2.0 + slot * 215.0, screen.y * 0.4 - card_size.y / 2.0 + absf(slot) * 24.0)
+		view.rotation = slot * 0.1
+		view.modulate.a = 0.0
+		_cards_layer.add_child(view)
+		var tween := view.create_tween()
+		tween.tween_interval(0.18 * index)
 		tween.tween_property(view, "modulate:a", 1.0, 0.3)
 		tween.parallel().tween_property(view, "position:y", view.position.y, 0.4).from(view.position.y + 120.0) \
 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -615,6 +697,137 @@ func _load_arena(index: int) -> void:
 	var arena := scene.instantiate()
 	arena.name = "Arena"
 	_set.add_child(arena)
+
+
+## An arena scene that is not in ARENAS (`scene_name`.tscn), moved so that
+## its boss's spot is where the trailer shows bosses (BOSS_SPOT).
+func _load_scene(scene_name: String) -> void:
+	_clear()
+	var arena: Node3D = load("res://scenes/arenas/%s.tscn" % scene_name).instantiate()
+	arena.name = "Arena"
+	var spot := arena.get_node_or_null("BossSpawn") as Node3D
+	if spot:
+		arena.position = BOSS_SPOT - Vector3(spot.position.x, 0.0, spot.position.z)
+	_set.add_child(arena)
+
+
+## The survival mode's island (seed 42, as in episode 42), its sky and sun,
+## and a small camp built on it. Returns the camp's middle, on the ground.
+func _load_survival() -> Vector3:
+	_clear()
+	_survival = SurvivalWorld.new()
+	_survival.setup(42)
+	_set.add_child(_survival)
+	var home := _survival.find_spawn()
+	_survival.build_around(home)
+	_survival_sky = ProceduralSkyMaterial.new()
+	_survival_sky.sky_top_color = Color(0.25, 0.5, 0.88)
+	_survival_sky.sky_horizon_color = Color(0.75, 0.85, 0.95)
+	var sky := Sky.new()
+	sky.sky_material = _survival_sky
+	_survival_environment = Environment.new()
+	_survival_environment.background_mode = Environment.BG_SKY
+	_survival_environment.sky = sky
+	_survival_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_survival_environment.ambient_light_color = Color(0.85, 0.85, 0.8)
+	_survival_environment.ambient_light_energy = 0.5
+	_survival_environment.fog_enabled = true
+	_survival_environment.fog_density = 0.006
+	_survival_environment.fog_light_color = Color(0.55, 0.65, 0.78)
+	var world := WorldEnvironment.new()
+	world.environment = _survival_environment
+	_set.add_child(world)
+	_survival_sun = DirectionalLight3D.new()
+	_survival_sun.rotation = Vector3(-0.9, deg_to_rad(30), 0)
+	_survival_sun.light_energy = 0.9
+	_set.add_child(_survival_sun)
+	var camp := _on_ground(home + Vector3(0, 0, -2))
+	# Walls on three sides of the camp (open toward the camera, a door at the
+	# back), a fire and a turret inside.
+	var cell := SurvivalPiece.CELL
+	for side: int in [0, 1, 3]:
+		for offset in range(-1, 2):
+			var facing: float = side * PI / 2.0
+			var at := camp + Vector3(offset * cell, 0, -cell * 1.5).rotated(Vector3.UP, facing)
+			_survival_piece("door" if side == 0 and offset == 0 else "wall", "wood" if side == 0 else "stone", _on_ground(at), facing)
+	_survival_piece("campfire", "wood", camp, 0.0)
+	_survival_piece("turret", "metal", _on_ground(camp + Vector3(cell * 0.6, 0, -cell * 0.6)), 0.0)
+	var heroes := ["soldier", "kunoichi", "captain"]
+	for index in heroes.size():
+		var hero: Dictionary = Loadout.find(heroes[index]).item
+		var at := _on_ground(camp + Vector3(-1.6 + 1.6 * index, 0, 1.2))
+		_actor(load(Loadout.CHARACTER_DIR + str(hero.model)), 1.75, 0.0, at, PI + 0.4 - 0.4 * index, &"idle")
+	return camp
+
+
+func _survival_piece(type: String, piece_material: String, at: Vector3, facing: float) -> void:
+	var piece := SurvivalPiece.new()
+	piece.configure(type, piece_material)
+	piece.position = at
+	piece.rotation.y = facing
+	_set.add_child(piece)
+
+
+func _on_ground(at: Vector3) -> Vector3:
+	return Vector3(at.x, _survival.height_at(at.x, at.z), at.z)
+
+
+## A camera spot `offset` from `at`, kept above the ground under it.
+func _above(at: Vector3, offset: Vector3) -> Vector3:
+	var spot := at + offset
+	return Vector3(spot.x, maxf(_survival.height_at(spot.x, spot.z), at.y) + offset.y, spot.z)
+
+
+## Night falls over the island in `seconds`.
+func _survival_night(seconds: float) -> void:
+	var tween := _survival_sun.create_tween().set_parallel()
+	tween.tween_property(_survival_sun, "light_energy", 0.45, seconds)
+	tween.tween_property(_survival_sun, "light_color", Color(0.35, 0.45, 0.85), seconds)
+	tween.tween_property(_survival_sky, "sky_top_color", Color(0.02, 0.03, 0.1), seconds)
+	tween.tween_property(_survival_sky, "sky_horizon_color", Color(0.06, 0.07, 0.16), seconds)
+	tween.tween_property(_survival_environment, "ambient_light_color", Color(0.45, 0.5, 0.85), seconds)
+	tween.tween_property(_survival_environment, "fog_light_color", Color(0.05, 0.06, 0.14), seconds)
+
+
+## Three night shadows walking on the camp: black, with a violet sheen.
+func _shadows(camp: Vector3) -> void:
+	var body := StandardMaterial3D.new()
+	body.albedo_color = Color(0.03, 0.02, 0.05)
+	var sheen := StandardMaterial3D.new()
+	sheen.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sheen.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sheen.albedo_color = Color(0.2, 0.05, 0.35)
+	for index in 3:
+		var start := camp + Vector3(-7.5 - index, 0, 0.5 + 1.8 * index)
+		var shadow := _actor(load(Loadout.CHARACTER_DIR + "Zombie_Male.fbx"), 1.8, 0.0, _on_ground(start), PI, &"walk")
+		for mesh: MeshInstance3D in shadow.find_children("*", "MeshInstance3D", true, false):
+			mesh.material_override = body
+			mesh.material_overlay = sheen
+		var pivot := shadow.get_parent() as Node3D
+		pivot.look_at(Vector3(camp.x, pivot.position.y, camp.z))
+		var goal := _on_ground(start.lerp(camp, 0.5))
+		pivot.create_tween().tween_property(pivot, "position", goal, 3.5)
+
+
+## The squad face to face with its doubles in the mirror world, Le Reflet
+## standing behind them.
+func _face_doubles() -> void:
+	var sheen := StandardMaterial3D.new()
+	sheen.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sheen.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sheen.albedo_color = Color(0.4, 0.15, 0.75, 0.55)
+	var heroes := ["soldier", "kunoichi", "captain", "cowgirl"]
+	for index in heroes.size():
+		var scene: PackedScene = load(Loadout.CHARACTER_DIR + str(Loadout.find(heroes[index]).item.model))
+		var x := -2.4 + 1.6 * index
+		_actor(scene, 1.75, 0.0, BOSS_SPOT + Vector3(x, 0, 2.2), 0.0, &"idle")
+		var double := _actor(scene, 1.75, 0.0, BOSS_SPOT + Vector3(x, 0, -2.2), PI, &"idle")
+		for mesh: MeshInstance3D in double.find_children("*", "MeshInstance3D", true, false):
+			mesh.material_overlay = sheen
+	var reflect := _actor(load(Boss.MODEL_DIR + str(Boss.INFO[Boss.Kind.REFLECT].model)), 3.4, 0.0, BOSS_SPOT + Vector3(0, 0, -7), PI, &"idle")
+	Boss.dress_reflect(reflect)
+	_dolly(BOSS_SPOT + Vector3(-2.6, 3.6, 7.6), BOSS_SPOT + Vector3(-1.4, 3.2, 6.6),
+			BOSS_SPOT + Vector3(0, 1.2, -2.2), BOSS_SPOT + Vector3(0, 1.8, -4.0), 5.0)
 
 
 ## The arena on stage (the one just loaded: the previous one is on its way out).
@@ -781,6 +994,10 @@ func _present_boss(kind: Boss.Kind, seconds: float) -> void:
 		Boss.dress_frost(boss)
 	if kind == Boss.Kind.GUARDIAN:
 		Boss.dress_guardian(boss)
+	if kind == Boss.Kind.LEVIATHAN:
+		Boss.dress_leviathan(boss)
+	if kind == Boss.Kind.REFLECT:
+		Boss.dress_reflect(boss)
 	var look := BOSS_SPOT + Vector3.UP * (hover + height * 0.55)
 	_dolly(BOSS_SPOT + Vector3(-height * 1.1, height * 0.25, height * 2.1),
 			BOSS_SPOT + Vector3(height * 1.0, height * 0.4, height * 1.7), look, look, seconds, true)
