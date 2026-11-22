@@ -377,22 +377,10 @@ func _on_touch_look(relative: Vector2) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Desktop/web: the first click captures the mouse, later clicks fire.
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT \
-			and event.device != InputEvent.DEVICE_ID_EMULATION:
-		if not event.pressed:
-			Input.action_release("fire")
-		elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		else:
-			Input.action_press("fire")
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT \
-			and event.device != InputEvent.DEVICE_ID_EMULATION:
-		if event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.action_press("aim")
-		else:
-			Input.action_release("aim")
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_F9 \
+	# Desktop/web: mouse clicks (see DesktopInput).
+	if DesktopInput.handle(event):
+		return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F9 \
 			and (OS.is_debug_build() or OS.has_feature("web")):
 		# Test shortcut: the foes fall.
 		for enemy in get_tree().get_nodes_in_group("targets"):

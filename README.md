@@ -49,6 +49,8 @@ Les deux sont jouées par le moteur avec les modèles du jeu (`scripts/trailer.g
 | Danser | Bouton DANSE en haut à droite, puis choisir parmi 6 danses (plus celles achetées à la boutique) : la caméra passe devant le héros ; bouger, tirer ou être touché arrête la danse | B |
 | Abandonner la partie | Pause, puis QUITTER : la partie compte, avec la moitié de l'XP | Échap |
 | Sauter | Bouton SAUT au-dessus du bouton TIR | Espace |
+| Survie : frapper, récolter, poser une pièce | Bouton TIR (ou COUP) | Clic gauche |
+| Survie : objet de la barre · sac · construire · action · tourner · démonter | Barre en bas, boutons SAC, CONSTRUIRE, ACTION | 1 à 6 · I ou Tab · V · G · T · X |
 
 ## Modes de jeu
 

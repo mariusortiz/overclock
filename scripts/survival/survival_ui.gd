@@ -190,6 +190,9 @@ func toggle_inventory() -> void:
 func _set_mouse(free: bool) -> void:
 	if free:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif not DisplayServer.is_touchscreen_available():
+		# Back to the game on a computer: the mouse looks around again.
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	game.player.set_process_unhandled_input(not free)
 
 

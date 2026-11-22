@@ -796,6 +796,10 @@ func _leave() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Desktop/web: mouse clicks (see DesktopInput), not while the bag or a
+	# chest is open (a click beside it must not take the mouse away).
+	if not ui.is_open() and DesktopInput.handle(event):
+		return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	match event.keycode:

@@ -248,6 +248,12 @@ func _finish(won: bool) -> void:
 	hud.show_rewards(credits, 0, boosters)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	# Desktop/web: mouse clicks (see DesktopInput).
+	if not _over and not _drop_panel.visible:
+		DesktopInput.handle(event)
+
+
 func _on_touch_look(relative: Vector2) -> void:
 	if player.health > 0:
 		player.look(relative, player.touch_sensitivity)
