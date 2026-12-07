@@ -36,6 +36,27 @@ static func build(id: String) -> Node3D:
 			_part(root, _cylinder(0.55, 0.55, 0.05), _color(0.06, 0.06, 0.08), Vector3(0, 0.02, 0))
 			_part(root, _cylinder(0.32, 0.32, 0.6), _color(0.06, 0.06, 0.08), Vector3(0, 0.32, 0))
 			_part(root, _cylinder(0.33, 0.33, 0.1), _color(0.75, 0.1, 0.15), Vector3(0, 0.1, 0))
+		"acc_party":
+			_part(root, _cone(0.3, 0.75), _color(1.0, 0.25, 0.7), Vector3(0, 0.38, 0))
+			_part(root, _cylinder(0.31, 0.31, 0.07), _color(1.0, 0.85, 0.2), Vector3(0, 0.04, 0))
+			_part(root, _sphere(0.09), _color(0.2, 0.85, 1.0), Vector3(0, 0.78, 0))
+		"acc_cap":
+			_part(root, _dome(0.5), _color(0.85, 0.1, 0.15), Vector3(0, -0.05, 0))
+			_part(root, _box(Vector3(0.6, 0.05, 0.45)), _color(0.85, 0.1, 0.15), Vector3(0, 0.05, -0.6))
+			_part(root, _sphere(0.06), _color(0.97, 0.97, 0.97), Vector3(0, 0.45, 0))
+		"acc_headphones":
+			var band := _part(root, _torus(0.46, 0.54), _color(0.08, 0.08, 0.1), Vector3(0, -0.05, 0))
+			band.rotation.x = PI / 2.0
+			for side in [-1.0, 1.0]:
+				var cup := _part(root, _cylinder(0.2, 0.2, 0.14), _glow(0.16, 0.83, 1.0), Vector3(side * 0.52, -0.2, 0))
+				cup.rotation.z = PI / 2.0
+		"acc_propeller":
+			_part(root, _dome(0.5), _color(0.2, 0.5, 1.0), Vector3(0, -0.05, 0))
+			_part(root, _box(Vector3(0.55, 0.05, 0.4)), _color(1.0, 0.85, 0.2), Vector3(0, 0.05, -0.58))
+			_part(root, _cylinder(0.03, 0.03, 0.2), _color(0.9, 0.9, 0.9), Vector3(0, 0.52, 0))
+			for turn in 2:
+				var blade := _part(root, _box(Vector3(0.7, 0.03, 0.12)), _color(1.0, 0.25, 0.2), Vector3(0, 0.62, 0))
+				blade.rotation.y = turn * PI / 2.0
 		"acc_pilot":
 			_part(root, _dome(0.5), _color(0.45, 0.3, 0.18), Vector3(0, -0.05, 0))
 			for side in [-1.0, 1.0]:

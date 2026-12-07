@@ -677,25 +677,11 @@ static func open_booster(kind: String) -> Array[Dictionary]:
 	if kind == "chroma" or (kind == "mystery" and randf() < 0.05):
 		chroma_slot = randi() % size
 	for slot in size:
-		var lowest := Rarity.COMMON
-		var highest := Rarity.COSMIC
-		var last := slot == size - 1
-		if last and kind in ["rare", "chroma"] or (last and kind.begins_with("theme_")):
-			lowest = Rarity.RARE
-		elif last and kind == "legend":
-			# One time in two legendary or better; otherwise rare or epic.
-			if randf() < LEGEND_CHANCE:
-				lowest = Rarity.LEGENDARY
-			else:
-				lowest = Rarity.RARE
-				highest = Rarity.EPIC
-		elif kind == "mega" and last:
-			lowest = Rarity.LEGENDARY
-		elif kind == "mega" and slot == size - 2:
-			lowest = Rarity.EPIC
-		elif kind == "mystery" and last:
-			lowest = Rarity.EPIC
-		var card := _draw(lowest, highest, series)
+		var ranges := _slot_ranges(kind, size - 1 - slot)
+		var picked: Array = ranges[0]
+		if ranges.size() > 1 and randf() >= picked[0]:
+			picked = ranges[1]
+		var card := _draw(picked[1], picked[2], series)
 		var is_new := count(card.id) == 0
 		add(card.id)
 		var variant := ""
@@ -717,18 +703,83 @@ static func cards_in(kind: String) -> int:
 const LEGEND_CHANCE := 0.5
 
 
+## The rarities a booster's card can have, by its place counted from the last
+## one (0): one or two [chance, lowest, highest]. Both the draw and the odds
+## shown in the shop come from here.
+static func _slot_ranges(kind: String, from_end: int) -> Array:
+	var last := from_end == 0
+	if last and (kind in ["rare", "chroma"] or kind.begins_with("theme_")):
+		return [[1.0, Rarity.RARE, Rarity.COSMIC]]
+	if last and kind == "legend":
+		# One time in two legendary or better; otherwise rare or epic.
+		return [[LEGEND_CHANCE, Rarity.LEGENDARY, Rarity.COSMIC], [1.0 - LEGEND_CHANCE, Rarity.RARE, Rarity.EPIC]]
+	if last and kind == "mega":
+		return [[1.0, Rarity.LEGENDARY, Rarity.COSMIC]]
+	if kind == "mega" and from_end == 1:
+		return [[1.0, Rarity.EPIC, Rarity.COSMIC]]
+	if last and kind == "mystery":
+		return [[1.0, Rarity.EPIC, Rarity.COSMIC]]
+	return [[1.0, Rarity.COMMON, Rarity.COSMIC]]
+
+
+## The chances of each rarity in a booster of `kind`, for the shop: Google
+## Play wants them shown before a random item is bought.
+static func odds_text(kind: String) -> String:
+	var series: Array = THEMES.get(kind, [])
+	var size := cards_in(kind)
+	var lines: Array[String] = []
+	# The places that differ from an ordinary card, then the ordinary ones.
+	var special := {0: "Dernière carte", 1: "Avant-dernière"}
+	var ordinary := _odds(_slot_ranges(kind, size), series)
+	lines.append("Chances par carte : %s." % ordinary)
+	for from_end: int in [1, 0]:
+		var odds := _odds(_slot_ranges(kind, from_end), series)
+		if odds != ordinary:
+			lines.append("%s : %s." % [special[from_end], odds])
+	lines.append("Chromatique : 1 sur %d. Signée : 1 sur %d." % [CHROMA_ODDS, SIGNED_ODDS])
+	return " ".join(lines)
+
+
+## "Commune 62 %, Rare 26 %…" for a card drawn in `ranges` (see _slot_ranges).
+static func _odds(ranges: Array, series: Array) -> String:
+	var drawable := _drawable(series)
+	var chances := {}
+	for picked: Array in ranges:
+		var allowed := _allowed(picked[1], picked[2], drawable)
+		var total := 0.0
+		for rarity: Rarity in allowed:
+			total += RARITY[rarity].weight
+		for rarity: Rarity in allowed:
+			chances[rarity] = chances.get(rarity, 0.0) + picked[0] * RARITY[rarity].weight / total
+	var parts: Array[String] = []
+	for rarity: Rarity in ORDER:
+		if chances.has(rarity):
+			var percent: float = chances[rarity] * 100.0
+			var digits := ("%.2f" if percent < 1.0 else "%.1f") % percent
+			parts.append("%s %s %%" % [RARITY[rarity].name, digits.trim_suffix(".0").replace(".", ",")])
+	return ", ".join(parts)
+
+
+## The cards a booster can hold now: event cards only during their event,
+## `series` only when given.
+static func _drawable(series: Array) -> Array:
+	return (CATALOG + EXPANSION).filter(func(card: Dictionary) -> bool:
+		return Events.is_on(card.get("event", "")) and (series.is_empty() or card.series in series))
+
+
+## The rarities from `lowest` to `highest` (in ORDER, never Hacker) that have
+## cards in `drawable`.
+static func _allowed(lowest: Rarity, highest: Rarity, drawable: Array) -> Array:
+	var allowed: Array = ORDER.slice(ORDER.find(lowest), ORDER.find(highest) + 1).filter(func(rarity: Rarity) -> bool: return rarity != Rarity.HACKER)
+	return allowed.filter(func(rarity: Rarity) -> bool:
+		return drawable.any(func(card: Dictionary) -> bool: return card.rarity == rarity))
+
+
 ## A random card of rarity `lowest` to `highest` (in ORDER, never Hacker),
 ## by the rarities' weights; from `series` only when given.
 static func _draw(lowest: Rarity, highest := Rarity.COSMIC, series: Array = []) -> Dictionary:
-	var low := ORDER.find(lowest)
-	var high := ORDER.find(highest)
-	var allowed: Array = ORDER.slice(low, high + 1).filter(func(rarity: Rarity) -> bool: return rarity != Rarity.HACKER)
-	# Event cards only during their event.
-	var drawable := (CATALOG + EXPANSION).filter(func(card: Dictionary) -> bool:
-		return Events.is_on(card.get("event", "")) and (series.is_empty() or card.series in series))
-	# Only the rarities that have cards here.
-	allowed = allowed.filter(func(rarity: Rarity) -> bool:
-		return drawable.any(func(card: Dictionary) -> bool: return card.rarity == rarity))
+	var drawable := _drawable(series)
+	var allowed := _allowed(lowest, highest, drawable)
 	if allowed.is_empty():
 		return drawable.pick_random() if not drawable.is_empty() else CATALOG.pick_random()
 	var total := 0.0

@@ -1,22 +1,45 @@
 extends Control
-## The shop: today's four offers, the full catalog by kind, and the gem
-## packs. Items are paid in credits or in gems (see Wallet); gems are bought
-## with real money through Google Play (see Billing). A bought item is
-## equipped at once and stays in the armory.
+## The shop: today's offers, the full catalog by kind, the gem packs and the
+## one-time packs. Items are paid in credits or in gems (see Wallet); gems and
+## packs are bought with real money through Google Play (see Billing). A
+## bought item is equipped at once and stays in the armory.
+##
+## The offers are a grid of cards on the right (see ShopCard), each kind in
+## its own color; the one picked shows on the stage, with its description and
+## the buttons to buy it under it.
 
 const MENU_SCENE := "res://scenes/menu.tscn"
-const CARD_SIZE := Vector2(214, 108)
-const TAB_FONT_SIZE := 17
+const TAB_FONT_SIZE := 15
+const TAB_HEIGHT := 46
 ## Characters that fit on one line of a card.
-const CARD_LINE_LENGTH := 12
-const BUTTON_HEIGHT := 64
-const GOLD := Color(1.0, 0.85, 0.3)
+const CARD_LINE_LENGTH := 15
+const BUTTON_HEIGHT := 60
+const BUTTON_FONT_SIZE := 20
+const BALANCE_FONT_SIZE := 22
+const ODDS_FONT_SIZE := 13
+const ODDS_COLOR := Color(0.6, 0.7, 0.9)
 const DEAL := Color(0.3, 1.0, 0.5)
+## Real-money purchases.
+const MONEY := Color(0.35, 1.0, 0.55)
+## The least of the screen's height the stage keeps.
+const MIN_STAGE_HEIGHT := 0.25
+const DISABLED_TEXT := Color(0.6, 0.65, 0.75)
 
-const TABS := ["JOUR", "HÉROS", "ARMES", "SKINS", "VAISSEAUX", "DANSES", "ANIMAUX", "CARTES", "GEMMES"]
-const KINDS := ["", "Personnage", "Arme", "Skin d'arme", "Vaisseau", "Danse", "Animal", "", ""]
+const TABS := ["JOUR", "HÉROS", "ARMES", "SKINS", "VAISSEAUX", "DANSES", "ANIMAUX", "CARTES", "GEMMES", "PACKS"]
+const KINDS := ["", "Personnage", "Arme", "Skin d'arme", "Vaisseau", "Danse", "Animal", "", "", ""]
 const CARDS_TAB := 7
 const GEMS_TAB := 8
+const PACKS_TAB := 9
+## The color of each tab and of its cards.
+const TAB_COLORS: Array[Color] = [
+	Color(1.0, 0.85, 0.3), Color(0.16, 0.83, 1.0), Color(1.0, 0.55, 0.15), Color(0.72, 0.5, 1.0), Color(0.2, 0.95, 0.8),
+	Color(1.0, 0.45, 0.78), Color(0.5, 1.0, 0.4), Color(1.0, 0.4, 0.4), Color(0.4, 0.68, 1.0), Color(1.0, 0.72, 0.2),
+]
+## What a card says of its kind.
+const KIND_TAGS := {"Personnage": "HÉROS", "Arme": "ARME", "Skin d'arme": "SKIN", "Vaisseau": "VAISSEAU",
+		"Danse": "DANSE", "Animal": "ANIMAL", "Accessoire": "ACCESSOIRE"}
+## Gems drawn on each gem pack's card, smallest pack first.
+const GEM_PILES := [1, 3, 6]
 ## Overpowered items stand out in this color, with "ULTRA" in their detail.
 const ULTRA := Color(1.0, 0.24, 0.95)
 ## Booster packs of collectible cards (see Cards), bought again and again.
@@ -42,19 +65,27 @@ const BOOSTERS: Array[Dictionary] = [
 	{"booster": "theme_gear", "name": "BOOSTER ARSENAL", "credits": 1500, "gems": 110,
 		"text": "5 cartes d'armes, de lames, de skins et de vaisseaux, la dernière rare ou mieux."},
 ]
+## The first tab shows this many offers; after the day's and the packs, these
+## boosters (indexes in BOOSTERS) in this order.
+const FEATURED_COUNT := 9
+const FEATURED_BOOSTERS := [1, 3, 2]
 
 var _tab := 0
-## The offer shown in the detail panel (see Shop.catalog) or a gem pack.
+## The offer shown in the detail panel (see Shop.catalog), a booster, a gem
+## pack or a one-time pack.
 var _viewed := {}
 var _billing := Billing.new()
+## A booster's chances by rarity, in small print under its description.
+var _odds := Label.new()
 
 @onready var _stage: CharacterStage = $Stage
-@onready var _balance: Label = $Right/Box/Balance
-@onready var _tab_bar: HFlowContainer = $Right/Box/Tabs
+@onready var _balance: HBoxContainer = $Right/Box/Header/Balance
+@onready var _note: Label = $Right/Box/Note
+@onready var _tab_bar: GridContainer = $Right/Box/Tabs
 @onready var _grid: GridContainer = $Right/Box/Scroll/Grid
-@onready var _name: Label = $Right/Box/Detail/Box/Name
-@onready var _info: Label = $Right/Box/Detail/Box/Info
-@onready var _buttons: HBoxContainer = $Right/Box/Detail/Box/Buttons
+@onready var _name: Label = $Detail/Box/Name
+@onready var _info: Label = $Detail/Box/Info
+@onready var _buttons: HBoxContainer = $Detail/Box/Buttons
 
 
 func _ready() -> void:
@@ -63,15 +94,24 @@ func _ready() -> void:
 	add_child(_billing)
 	_billing.status_changed.connect(_refresh)
 	_billing.gems_granted.connect(func(_gems: int) -> void: _refresh())
+	_billing.pack_granted.connect(func(_product: String) -> void: _refresh())
 	_stage.show_loadout()
+	_odds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_odds.add_theme_font_size_override("font_size", ODDS_FONT_SIZE)
+	_odds.add_theme_color_override("font_color", ODDS_COLOR)
+	_info.add_sibling(_odds)
+	# The stage ends where the detail starts, so that it never hides the hero.
+	$Detail.item_rect_changed.connect(func() -> void:
+		_stage.anchor_bottom = maxf($Detail.position.y / size.y, _stage.anchor_top + MIN_STAGE_HEIGHT))
 	$Back.pressed.connect(get_tree().change_scene_to_file.bind(MENU_SCENE), CONNECT_DEFERRED)
 	for i in TABS.size():
 		var button := Button.new()
 		button.text = TABS[i]
 		button.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
 		button.toggle_mode = true
-		button.custom_minimum_size.y = BUTTON_HEIGHT
+		button.custom_minimum_size.y = TAB_HEIGHT
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_paint(button, TAB_COLORS[i], false)
 		button.pressed.connect(_select_tab.bind(i))
 		_tab_bar.add_child(button)
 	_select_tab(0)
@@ -104,57 +144,119 @@ func _select_tab(index: int) -> void:
 ## What the current tab lists.
 func _offers() -> Array:
 	if _tab == 0:
-		return Shop.daily()
+		return _featured()
 	if _tab == CARDS_TAB:
 		return BOOSTERS
 	if _tab == GEMS_TAB:
 		return Shop.GEM_PACKS
+	if _tab == PACKS_TAB:
+		return Shop.PACKS
 	# The pets' tab shows their accessories too.
 	return Shop.catalog().filter(func(offer: Dictionary) -> bool:
 		return offer.kind == KINDS[_tab] or (KINDS[_tab] == "Animal" and offer.kind == "Accessoire"))
 
 
+## The first tab: the day's offers, then the packs still to buy and boosters,
+## to fill three rows.
+func _featured() -> Array:
+	var offers: Array = Shop.daily()
+	offers.append_array(Shop.PACKS.filter(func(pack: Dictionary) -> bool: return not Shop.owns_pack(pack.product)))
+	for index: int in FEATURED_BOOSTERS:
+		if offers.size() < FEATURED_COUNT:
+			offers.append(BOOSTERS[index])
+	return offers
+
+
 func _refresh() -> void:
-	_balance.text = "%d CRÉDITS  ·  %d GEMMES" % [Wallet.credits(), Wallet.gems()]
+	_show_balance()
+	_note.visible = _tab == 0
 	if _tab == 0:
 		var left := Shop.seconds_to_refresh()
 		@warning_ignore("integer_division")
-		_balance.text += "\nNouvelles offres dans %d h %02d" % [left / 3600, (left % 3600) / 60]
+		_note.text = "Offres du jour, la première à -%d %% · nouvelles dans %d h %02d" % [
+				roundi(Shop.DAILY_DISCOUNT * 100), left / 3600, (left % 3600) / 60]
 	for card in _grid.get_children():
 		_grid.remove_child(card)
 		card.queue_free()
 	for offer: Dictionary in _offers():
-		var card := Button.new()
-		card.custom_minimum_size = CARD_SIZE
-		card.toggle_mode = true
-		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var card := ShopCard.create(_card_data(offer))
 		card.button_pressed = _same(offer, _viewed)
-		card.text = _card_text(offer)
-		if offer.get("discount", false):
-			card.add_theme_color_override("font_color", DEAL)
-		elif offer.has("item") and offer.item.get("op", false):
-			card.add_theme_color_override("font_color", ULTRA)
 		card.pressed.connect(_on_card_pressed.bind(offer))
 		_grid.add_child(card)
 	_show_detail()
 
 
-func _card_text(offer: Dictionary) -> String:
+func _show_balance() -> void:
+	for child in _balance.get_children():
+		_balance.remove_child(child)
+		child.queue_free()
+	_balance.add_child(ShopCard.price_row([
+		[CurrencyIcon.Kind.COIN, str(Wallet.credits()), ShopCard.CREDITS],
+		[CurrencyIcon.Kind.GEM, str(Wallet.gems()), ShopCard.GEMS],
+	], BALANCE_FONT_SIZE, 26.0))
+
+
+## The color of an offer: its kind's tab.
+func _accent(offer: Dictionary) -> Color:
 	if offer.has("booster"):
-		return "%s\n%s" % [offer.name, "%d CR" % offer.credits if offer.credits > 0 else "%d GEMMES" % offer.gems]
+		return TAB_COLORS[CARDS_TAB]
+	if offer.has("pack"):
+		return TAB_COLORS[PACKS_TAB]
 	if offer.has("product"):
-		return "%d GEMMES\n%s" % [offer.gems, offer.label]
-	var item: Dictionary = offer.item
-	# A long hyphenated name is split at the hyphen rather than mid-word.
-	var title: String = item.name
-	if title.length() > CARD_LINE_LENGTH:
-		title = title.replace("-", "-\n")
-	if Wallet.owns(item.id):
-		return "%s\nPOSSÉDÉ" % title
-	var price := "%d CR" % offer.credits
-	if offer.discount:
-		price = "-%d %%  %s" % [roundi(Shop.DAILY_DISCOUNT * 100), price]
-	return "%s\n%s" % [title, price]
+		return TAB_COLORS[GEMS_TAB]
+	# Accessories are sold with the pets.
+	return TAB_COLORS[KINDS.find("Animal" if offer.kind == "Accessoire" else offer.kind)]
+
+
+## What an offer's card shows (see ShopCard.create).
+func _card_data(offer: Dictionary) -> Dictionary:
+	var data := {"accent": _accent(offer)}
+	if offer.has("booster"):
+		data.tag = "BOOSTER"
+		data.title = offer.name
+		data.prices = _prices(offer)
+	elif offer.has("pack"):
+		data.tag = "ACHAT UNIQUE"
+		data.title = offer.label
+		data.prices = [_owned_price()] if Shop.owns_pack(offer.product) else [_store_price(offer)]
+	elif offer.has("product"):
+		data.tag = str(offer.label).to_upper()
+		data.title = "%d GEMMES" % offer.gems
+		data.gems_art = GEM_PILES[Shop.GEM_PACKS.find(offer)]
+		data.prices = [_store_price(offer)]
+	else:
+		var item: Dictionary = offer.item
+		data.tag = KIND_TAGS[offer.kind]
+		# A long hyphenated name is split at the hyphen rather than mid-word.
+		data.title = item.name
+		if data.title.length() > CARD_LINE_LENGTH:
+			data.title = data.title.replace("-", "-\n")
+		if offer.discount:
+			data.badge = "-%d %%" % roundi(Shop.DAILY_DISCOUNT * 100)
+			data.badge_color = DEAL
+		elif item.get("op", false):
+			data.badge = "ULTRA"
+			data.badge_color = ULTRA
+		data.prices = [_owned_price()] if Wallet.owns(item.id) else _prices(offer)
+	return data
+
+
+## An offer's prices in credits (when it has one) and in gems, for a card.
+func _prices(offer: Dictionary) -> Array:
+	var prices := []
+	if offer.credits > 0:
+		prices.append([CurrencyIcon.Kind.COIN, str(offer.credits), ShopCard.CREDITS])
+	prices.append([CurrencyIcon.Kind.GEM, str(offer.gems), ShopCard.GEMS])
+	return prices
+
+
+func _owned_price() -> Array:
+	return [-1, "POSSÉDÉ", ShopCard.OWNED]
+
+
+## The price Google Play gave for a product ("" before it answers).
+func _store_price(offer: Dictionary) -> Array:
+	return [-1, _billing.prices.get(offer.product, ""), MONEY]
 
 
 func _same(a: Dictionary, b: Dictionary) -> bool:
@@ -175,20 +277,24 @@ func _on_card_pressed(offer: Dictionary) -> void:
 ## Shows the viewed item on the stage: the hero, or the gun with its finish.
 func _preview() -> void:
 	_stage.preview_pose = -1
-	if _viewed.is_empty() or _viewed.has("product") or _viewed.has("booster"):
+	var shown := _viewed
+	if _viewed.has("pack"):
+		# A pack shows one of its items.
+		shown = Loadout.find(_viewed.preview)
+	if shown.is_empty() or shown.has("product") or shown.has("booster"):
 		_stage.focus(CharacterStage.Focus.CHARACTER)
 		_stage.show_loadout()
 		return
-	match _viewed.kind:
+	match shown.kind:
 		"Personnage":
 			_stage.focus(CharacterStage.Focus.CHARACTER)
-			_stage.show_character(_viewed.item)
+			_stage.show_character(shown.item)
 		"Arme":
 			_stage.focus(CharacterStage.Focus.WEAPON)
-			_stage.show_weapon(_viewed.item)
+			_stage.show_weapon(shown.item)
 		"Skin d'arme":
 			_stage.focus(CharacterStage.Focus.WEAPON)
-			_stage.show_weapon(Loadout.selected_weapon(), _viewed.item)
+			_stage.show_weapon(Loadout.selected_weapon(), shown.item)
 		"Vaisseau":
 			_stage.focus(CharacterStage.Focus.SHIP)
 			_stage.show_ship(_viewed.item)
@@ -211,30 +317,37 @@ func _show_detail() -> void:
 	for button in _buttons.get_children():
 		_buttons.remove_child(button)
 		button.queue_free()
+	_odds.visible = _viewed.has("booster")
 	if _viewed.is_empty():
 		_name.text = ""
 		_info.text = ""
 		return
+	_name.add_theme_color_override("font_color", _accent(_viewed))
 	if _viewed.has("booster"):
 		_name.text = _viewed.name
 		var waiting: int = Cards.boosters().get(_viewed.booster, 0)
 		_info.text = "%s À ouvrir dans CARTES, depuis l'accueil.%s" % [_viewed.text, " (%d en attente)" % waiting if waiting > 0 else ""]
+		_odds.text = Cards.odds_text(_viewed.booster)
 		if _viewed.credits > 0:
-			var by_credits := _add_button("%d CRÉDITS" % _viewed.credits, GOLD)
-			by_credits.disabled = Wallet.credits() < _viewed.credits
+			var by_credits := _add_button(str(_viewed.credits), ShopCard.CREDITS, CurrencyIcon.Kind.COIN,
+					Wallet.credits() >= _viewed.credits)
 			by_credits.pressed.connect(_buy_booster.bind(Wallet.CREDITS_KEY))
-		var by_gems := _add_button("%d GEMMES" % _viewed.gems, Color(0.5, 0.9, 1.0))
-		by_gems.disabled = Wallet.gems() < _viewed.gems
+		var by_gems := _add_button(str(_viewed.gems), ShopCard.GEMS, CurrencyIcon.Kind.GEM, Wallet.gems() >= _viewed.gems)
 		by_gems.pressed.connect(_buy_booster.bind(Wallet.GEMS_KEY))
+		return
+	if _viewed.has("pack"):
+		_name.text = _viewed.label
+		_info.text = "%s\nAchat unique : Google Play le rend si tu réinstalles le jeu ou changes de téléphone (en ouvrant la boutique)." % _viewed.text
+		if Shop.owns_pack(_viewed.product):
+			_add_button("POSSÉDÉ", Color.WHITE, -1, false)
+			return
+		_add_store_button()
 		return
 	if _viewed.has("product"):
 		_name.text = "%d GEMMES" % _viewed.gems
-		_info.text = "Les gemmes achètent tout le contenu de la boutique. On en gagne aussi en jeu : %d par boss vaincu, %d pour tous les défis du jour." % [
+		_info.text = "Les gemmes achètent tout le contenu de la boutique. On en gagne aussi en jeu : %d par boss vaincu, %d pour tous les défis du jour.\nElles sont enregistrées sur cet appareil : désinstaller le jeu ou changer de téléphone les fait perdre." % [
 				Wallet.GEMS_PER_BOSS, Wallet.GEMS_FOR_ALL_CHALLENGES]
-		var price: String = _billing.prices.get(_viewed.product, "")
-		var button := _add_button("ACHETER  %s" % price if _billing.available else _billing.status, GOLD)
-		button.disabled = not _billing.available
-		button.pressed.connect(_billing.buy.bind(_viewed.product))
+		_add_store_button()
 		return
 	var item: Dictionary = _viewed.item
 	_name.text = item.name
@@ -248,16 +361,25 @@ func _show_detail() -> void:
 	_info.text += "\n" + _description(item, _viewed.kind)
 	if Wallet.owns(item.id):
 		if _viewed.kind == "Danse":
-			_add_button("POSSÉDÉE · DANS LA ROUE", Color.WHITE).disabled = true
+			_add_button("POSSÉDÉE · DANS LA ROUE", Color.WHITE, -1, false)
 			return
-		_add_button("POSSÉDÉ · ÉQUIPÉ" if _is_equipped(item) else "ÉQUIPER", Color.WHITE).pressed.connect(_equip.bind(item))
+		if _is_equipped(item):
+			_add_button("POSSÉDÉ · ÉQUIPÉ", Color.WHITE, -1, false)
+		else:
+			_add_button("ÉQUIPER", Color.WHITE).pressed.connect(_equip.bind(item))
 		return
-	var by_credits := _add_button("%d CRÉDITS" % _viewed.credits, GOLD)
-	by_credits.disabled = Wallet.credits() < _viewed.credits
-	by_credits.pressed.connect(_buy.bind(Wallet.CREDITS_KEY, _viewed.credits))
-	var by_gems := _add_button("%d GEMMES" % _viewed.gems, Color(0.5, 0.9, 1.0))
-	by_gems.disabled = Wallet.gems() < _viewed.gems
-	by_gems.pressed.connect(_buy.bind(Wallet.GEMS_KEY, _viewed.gems))
+	var with_credits := _add_button(str(_viewed.credits), ShopCard.CREDITS, CurrencyIcon.Kind.COIN,
+			Wallet.credits() >= _viewed.credits)
+	with_credits.pressed.connect(_buy.bind(Wallet.CREDITS_KEY, _viewed.credits))
+	var with_gems := _add_button(str(_viewed.gems), ShopCard.GEMS, CurrencyIcon.Kind.GEM, Wallet.gems() >= _viewed.gems)
+	with_gems.pressed.connect(_buy.bind(Wallet.GEMS_KEY, _viewed.gems))
+
+
+## The button that opens Google Play's payment sheet for the viewed product.
+func _add_store_button() -> void:
+	var price: String = _billing.prices.get(_viewed.product, "")
+	var button := _add_button("ACHETER  %s" % price if _billing.available else _billing.status, MONEY, -1, _billing.available)
+	button.pressed.connect(_billing.buy.bind(_viewed.product))
 
 
 ## What makes the item special, in one or two lines.
@@ -303,16 +425,37 @@ func _traits(item: Dictionary, kind: String) -> String:
 			return "Finition animée · élimination : %s" % Loadout.KILL_NAMES.get(item.kill, "")
 
 
-func _add_button(text: String, color: Color) -> Button:
+## A button filled with `color`, with the icon of a currency before its text;
+## grey (the theme's disabled button) when not `enabled`.
+func _add_button(text: String, color: Color, icon := -1, enabled := true) -> Button:
 	var button := Button.new()
-	button.text = text
+	button.disabled = not enabled
 	button.custom_minimum_size.y = BUTTON_HEIGHT
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button.add_theme_font_size_override("font_size", 20)
-	button.add_theme_color_override("font_color", color)
+	_paint(button, color, true)
+	# The text is a label over the button, for the icon to sit beside it.
+	var row := ShopCard.price_row([[icon, text, ShopCard.INK if enabled else DISABLED_TEXT]], BUTTON_FONT_SIZE, 26.0)
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	button.add_child(row)
 	_buttons.add_child(button)
 	return button
+
+
+## Colors a button: filled when `filled` (dark text), else outlined, filled
+## once pressed (the tabs).
+func _paint(button: Button, color: Color, filled: bool) -> void:
+	var skew := 0.18
+	var dark := ShopCard.BASE.lerp(color, 0.14)
+	button.add_theme_stylebox_override("normal", ShopCard.flat(color if filled else dark, color.lightened(0.5) if filled else color, 2, 3, skew))
+	button.add_theme_stylebox_override("hover", ShopCard.flat(color.lightened(0.25) if filled else ShopCard.BASE.lerp(color, 0.3), Color.WHITE, 2, 3, skew))
+	for state: String in ["pressed", "hover_pressed"]:
+		button.add_theme_stylebox_override(state, ShopCard.flat(color.darkened(0.2) if filled else color, Color.WHITE, 2, 3, skew))
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.add_theme_color_override("font_color", color)
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
+		button.add_theme_color_override(state, ShopCard.INK)
 
 
 func _buy_booster(currency: String) -> void:

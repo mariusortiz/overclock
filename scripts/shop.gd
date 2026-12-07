@@ -1,20 +1,21 @@
 class_name Shop
 ## What the shop sells and at what price: every Loadout item marked "shop",
-## plus the gem packs sold for real money (see Billing). Each day, four items
-## are featured, the same for every player, one of them 30 % off.
+## plus the gem packs and the one-time packs sold for real money (see Billing).
+## Each day, six items are featured, the same for every player, one of them
+## 30 % off.
 
-const DAILY_COUNT := 4
+const DAILY_COUNT := 6
 const DAILY_DISCOUNT := 0.3
 
 ## Prices by kind of item: [credits, gems].
 const PRICES := {
-	"Personnage": [6000, 450],
-	"Arme": [3500, 260],
-	"Skin d'arme": [2500, 180],
-	"Vaisseau": [8000, 600],
-	"Danse": [1500, 110],
-	"Animal": [4000, 300],
-	"Accessoire": [1500, 110],
+	"Personnage": [7500, 560],
+	"Arme": [4500, 330],
+	"Skin d'arme": [3000, 220],
+	"Vaisseau": [10000, 750],
+	"Danse": [2000, 150],
+	"Animal": [5000, 375],
+	"Accessoire": [2000, 150],
 }
 ## Overpowered items ("op" in Loadout): this many times the price of their kind.
 const OP_PRICE := 3.0
@@ -26,6 +27,46 @@ const GEM_PACKS: Array[Dictionary] = [
 	{"product": "gems_550", "gems": 550, "label": "Sac (+10 %)"},
 	{"product": "gems_1200", "gems": 1200, "label": "Coffre (+20 %)"},
 ]
+
+## Packs sold for real money, bought once (Play Console managed products,
+## acknowledged and never consumed: Google Play gives them back after a
+## reinstall). "items" are owned for good (see Wallet), "gems" are given once
+## per save; "preview" is the item shown on the stage.
+const PACKS: Array[Dictionary] = [
+	{"product": "pack_founder", "pack": true, "label": "PACK FONDATEUR", "preview": "skin_founder",
+		"items": ["skin_founder", "title_founder", "banner_founder"],
+		"text": "Le skin Fondateur, le titre « Fondateur » et la bannière Fondateur, réservés à ceux qui soutiennent le jeu. Pour le style : aucun effet en jeu."},
+	{"product": "pack_starter", "pack": true, "label": "PACK DE DÉMARRAGE", "preview": "kunoichi",
+		"items": ["kunoichi"], "gems": 300,
+		"text": "La Kunoichi, héros de la boutique (trois clones au lieu de deux), et 300 gemmes."},
+]
+## The packs already given to this save, by product id.
+const PACKS_KEY := "packs"
+
+
+static func find_pack(product: String) -> Dictionary:
+	for pack in PACKS:
+		if pack.product == product:
+			return pack
+	return {}
+
+
+static func owns_pack(product: String) -> bool:
+	return product in SaveData.load_progress(PACKS_KEY, [])
+
+
+## Gives a pack's content, once per save. False when it was already given.
+static func grant_pack(product: String) -> bool:
+	var pack := find_pack(product)
+	if pack.is_empty() or owns_pack(product):
+		return false
+	for id: String in pack.items:
+		Wallet.give(id)
+	Wallet.add_gems(pack.get("gems", 0))
+	var given: Array = SaveData.load_progress(PACKS_KEY, [])
+	given.append(product)
+	SaveData.save_progress(PACKS_KEY, given)
+	return true
 
 
 ## Every item for sale, as {"item", "kind", "credits", "gems"}.

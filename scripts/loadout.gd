@@ -37,6 +37,9 @@ const CHARACTERS := [
 	# player's (see Player).
 	{"id": "createur", "ulti": &"root", "name": "Le Créateur", "model": "Cow.fbx", "code": true, "boost": 3.0, "health": 300, "speed": 1.3},
 	{"id": "commander", "ulti": &"airstrike", "name": "Commandant", "model": "BlueSoldier_Male.fbx", "shop": true, "op": true, "boost": 3.0, "fair": {"boost": 1.6}},
+	{"id": "dune_ninja", "ulti": &"whirlwind", "name": "Ninja des dunes", "model": "Ninja_Sand.fbx", "shop": true, "boost": 1.75},
+	{"id": "goblin", "ulti": &"dynamite", "name": "Gobelin", "model": "Goblin_Male.fbx", "shop": true, "boost": 1.75},
+	{"id": "zombie", "ulti": &"curse", "name": "Zombie", "model": "Zombie_Male.fbx", "shop": true, "boost": 1.75},
 ]
 
 ## Weapon skins are finishes: they keep the gun's shape. A skin with a pattern
@@ -91,6 +94,15 @@ const SKINS := [
 	{"id": "skin_abyss", "kill": &"melt", "name": "Abysse", "pattern": true, "fx": 6, "colors": [Color(0.1, 0.95, 0.8), Color(0.0, 0.03, 0.05)], "glow": 0.0, "scope": true, "silencer": true, "shot": Color(0.2, 1.0, 0.85), "rush": true, "raid": true},
 	# Not sold: earned by finishing the boss rush (see BossRush).
 	{"id": "skin_chrono", "kill": &"vanish", "name": "Chrono", "pattern": true, "fx": 0, "colors": [Color(1.0, 0.6, 0.1), Color(0.12, 0.05, 0.0)], "glow": 0.0, "scope": true, "silencer": false, "shot": Color(1.0, 0.65, 0.2), "rush": true},
+	# More shop finishes: the same shaders in other colors.
+	{"id": "skin_emerald", "kill": &"shatter", "name": "Émeraude", "pattern": true, "fx": 0, "colors": [Color(0.2, 1.0, 0.6), Color(0.0, 0.2, 0.12)], "glow": 0.0, "scope": true, "silencer": false, "shot": Color(0.3, 1.0, 0.65), "shop": true},
+	{"id": "skin_nebula", "kill": &"ascend", "name": "Nébuleuse", "pattern": true, "fx": 1, "colors": [Color(0.5, 1.0, 1.0), Color(0.3, 0.02, 0.2)], "glow": 0.0, "scope": true, "silencer": true, "shot": Color(0.5, 0.9, 1.0), "shop": true},
+	{"id": "skin_magma", "kill": &"burn", "name": "Magma", "pattern": true, "fx": 2, "colors": [Color(1.0, 0.85, 0.1), Color(0.75, 0.08, 0.02)], "glow": 0.0, "scope": false, "silencer": false, "shot": Color(1.0, 0.6, 0.1), "shop": true},
+	{"id": "skin_arcade", "kill": &"pixelate", "name": "Arcade", "pattern": true, "fx": 3, "colors": [Color(1.0, 0.9, 0.1), Color(0.2, 0.4, 1.0)], "glow": 0.0, "scope": false, "silencer": true, "shot": Color(1.0, 0.9, 0.3), "shop": true},
+	{"id": "skin_thunder", "kill": &"flare", "name": "Orage violet", "pattern": true, "fx": 5, "colors": [Color(0.85, 0.6, 1.0), Color(0.08, 0.02, 0.15)], "glow": 0.0, "scope": true, "silencer": false, "shot": Color(0.8, 0.55, 1.0), "shop": true},
+	{"id": "skin_lagoon", "kill": &"splash", "name": "Lagon", "pattern": true, "fx": 6, "colors": [Color(0.2, 0.9, 1.0), Color(0.0, 0.05, 0.2)], "glow": 0.0, "scope": true, "silencer": true, "shot": Color(0.3, 0.85, 1.0), "shop": true},
+	# Not sold for credits or gems: comes with the founder pack (see Shop.PACKS).
+	{"id": "skin_founder", "kill": &"statue", "name": "Fondateur", "pattern": true, "fx": 0, "colors": [Color(1.0, 0.82, 0.3), Color(0.04, 0.08, 0.3)], "glow": 0.0, "scope": true, "silencer": true, "shot": Color(1.0, 0.85, 0.4), "pack": true},
 	# Not sold: earned by completing the card album (see Cards).
 	{"id": "skin_collector", "kill": &"ascend", "name": "Collectionneur", "pattern": true, "fx": 1, "colors": [Color(1.0, 0.85, 0.35), Color(0.2, 0.08, 0.02)], "glow": 0.0, "scope": true, "silencer": true, "shot": Color(1.0, 0.85, 0.35)},
 ]
@@ -203,6 +215,10 @@ const SHIPS := [
 		"fair": {"velocity": 1.04, "handling": 1.1, "shield": 3, "fire": 1.1, "special": &"surboost"}},
 	{"id": "ship_reaper", "name": "Faucheuse", "design": 1, "color": Color(1.0, 0.1, 0.15), "hull": Color(0.18, 0.05, 0.07), "velocity": 1.18, "handling": 1.2, "shield": 4, "fire": 2.2, "special": &"blackhole", "shop": true, "op": true,
 		"fair": {"velocity": 1.04, "handling": 1.1, "shield": 3, "fire": 1.1, "special": &"salvo"}},
+	# Sold in the shop at the ordinary price: on a par with the pass's ships.
+	{"id": "ship_mirage", "name": "Mirage", "design": 2, "color": Color(1.0, 0.45, 0.85), "hull": Color(0.2, 0.08, 0.25), "velocity": 1.05, "handling": 1.2, "shield": 3, "fire": 1.0, "special": &"cloak", "shop": true},
+	{"id": "ship_bastion", "name": "Bastion", "design": 3, "color": Color(0.4, 0.75, 1.0), "hull": Color(0.12, 0.16, 0.22), "velocity": 0.96, "handling": 0.9, "shield": 5, "fire": 1.0, "special": &"rampart", "shop": true},
+	{"id": "ship_wasp", "name": "Guêpe", "design": 6, "color": Color(1.0, 0.85, 0.1), "hull": Color(0.1, 0.1, 0.1), "velocity": 1.04, "handling": 1.15, "shield": 2, "fire": 1.5, "special": &"missile", "shop": true},
 	# Le Créateur's ship, only with a code: the fastest and toughest.
 	{"id": "ship_mainframe", "name": "Mainframe", "design": 7, "color": Color(0.2, 1.0, 0.45), "hull": Color(0.03, 0.05, 0.04), "velocity": 1.4, "handling": 1.7, "shield": 10, "fire": 3.0, "special": &"admin", "code": true},
 	# Earned by finishing the story mode's season 1 (see Story): Vipère's ship.
@@ -323,7 +339,7 @@ static func is_unlocked(item: Dictionary) -> bool:
 		return Wallet.owns(item.id)
 	if item.id == CHAMPION_SKIN_ID:
 		return SaveData.load_progress(CHAMPION_KEY, false)
-	if item.get("rush", false):
+	if item.get("rush", false) or item.get("pack", false):
 		return Wallet.owns(item.id)
 	if item.get("story", false):
 		return Story.season_done()
@@ -548,6 +564,8 @@ static func unlock_text(item: Dictionary) -> String:
 		return "Termine le boss rush"
 	if item.get("story", false):
 		return "Termine la saison 1 du mode histoire"
+	if item.get("pack", false):
+		return "Pack Fondateur, à la boutique"
 	if item.get("code", false):
 		return "Uniquement avec un code"
 	if BattlePass.season_of(item.id) == 1:

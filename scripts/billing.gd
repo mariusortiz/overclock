@@ -1,6 +1,7 @@
 class_name Billing
 extends Node
-## Buying gems with real money through Google Play, using the Godot Google
+## Buying gems and one-time packs (Shop.PACKS) with real money through Google
+## Play, using the Godot Google
 ## Play Billing plugin (godot-sdk-integrations/godot-google-play-billing, 3.x)
 ## when it is installed in addons/. Without it (web, desktop, or before the
 ## Play Console is set up) `available` stays false and the shop says so.
@@ -12,17 +13,21 @@ extends Node
 signal status_changed
 ## `gems` were added to the wallet.
 signal gems_granted(gems: int)
+## A one-time pack was given to this save (just bought, or bought earlier and
+## given back by Google Play after a reinstall).
+signal pack_granted(product: String)
 
 const CLIENT_SCRIPT := "res://addons/GodotGooglePlayBilling/BillingClient.gd"
 ## The plugin's enum values (Google Play Billing Library), used when the
 ## script does not expose them.
 const RESPONSE_OK := 0
+const ITEM_ALREADY_OWNED := 7
 const PURCHASED := 1
 
 var available := false
 ## Product id -> price text, once Google Play answered.
 var prices := {}
-var status := "Achat de gemmes : bientôt sur Android"
+var status := "Achat : bientôt sur Android"
 
 var _client: Object
 var _product_type := 0  # INAPP
@@ -50,7 +55,8 @@ func _ready() -> void:
 	_client.call("start_connection")
 
 
-## Opens Google Play's payment sheet for a pack of Shop.GEM_PACKS.
+## Opens Google Play's payment sheet for a product of Shop.GEM_PACKS or
+## Shop.PACKS.
 func buy(product: String) -> void:
 	if available:
 		_client.call("purchase", product)
@@ -58,10 +64,11 @@ func buy(product: String) -> void:
 
 func _on_connected() -> void:
 	var ids := PackedStringArray()
-	for pack in Shop.GEM_PACKS:
+	for pack in Shop.GEM_PACKS + Shop.PACKS:
 		ids.append(pack.product)
 	_client.call("query_product_details", ids, _product_type)
-	# Purchases paid but not yet credited (the game closed in between).
+	# Gems paid but not yet credited (the game closed in between), and the
+	# one-time packs this Google account owns (a new phone, a reinstall).
 	_client.call("query_purchases", _product_type)
 
 
@@ -82,15 +89,33 @@ func _on_product_details(response: Dictionary) -> void:
 	status_changed.emit()
 
 
-## A finished purchase is consumed first (so it can be bought again), then
-## the gems are given: never twice for the same payment.
+## A finished purchase of gems is consumed first (so it can be bought again),
+## then the gems are given: never twice for the same payment. A one-time pack
+## is given, then acknowledged (Google Play refunds a purchase left
+## unacknowledged) and kept: it comes back with every query.
 func _on_purchases(response: Dictionary) -> void:
-	if response.get("response_code", -1) != RESPONSE_OK:
+	var code: int = response.get("response_code", -1)
+	if code == ITEM_ALREADY_OWNED:
+		# A pack bought earlier that this save does not have yet.
+		_client.call("query_purchases", _product_type)
+	if code != RESPONSE_OK:
 		return
 	for purchase: Dictionary in response.get("purchases", []):
-		if purchase.get("purchase_state", 0) == PURCHASED:
+		if purchase.get("purchase_state", 0) != PURCHASED:
+			continue
+		var products: Array[String] = []
+		for product: String in purchase.get("product_ids", []):
+			products.append(product)
+		var packs := products.filter(func(product: String) -> bool: return not Shop.find_pack(product).is_empty())
+		if packs.is_empty():
 			_client.call("consume_purchase", purchase.purchase_token)
-			_pending[purchase.purchase_token] = purchase.get("product_ids", PackedStringArray())
+			_pending[purchase.purchase_token] = products
+			continue
+		for product: String in packs:
+			if Shop.grant_pack(product):
+				pack_granted.emit(product)
+		if not purchase.get("is_acknowledged", false):
+			_client.call("acknowledge_purchase", purchase.purchase_token)
 
 
 func _on_consumed(response: Dictionary) -> void:

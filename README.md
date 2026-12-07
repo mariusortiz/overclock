@@ -136,7 +136,7 @@ Huit vaisseaux pour la course, choisis dans l'onglet VAISSEAU de l'arsenal. Le D
 
 **Œufs** : un par boss vaincu (vagues et coop) et un quand les trois défis du jour sont réussis, trois au plus en attente. Le premier éclôt après 10 vagues terminées (FAIRE ÉCLORE dans l'onglet ANIMAL) : 60 % commun, 28 % rare, 10 % épique, 2 % légendaire ; un animal déjà eu rapporte 100 gemmes. En boutique : 4000 crédits ou 300 gemmes. Chaque animal a sa carte (série Compagnons de l'extension). L'épisode hors-série 31 de l'anime les présente.
 
-**Accessoires** (onglet ACCESSOIRE de l'arsenal) : un accessoire se porte sur l'animal équipé, quel qu'il soit, et ne change que l'apparence. Boutique (1500 crédits ou 110 gemmes) : Lunettes de soleil, Nœud papillon, Haut-de-forme, et pendant Noël le Bonnet de Noël, l'Écharpe de Noël et les Bois de renne. Œufs (un œuf sur trois donne un accessoire, un doublon rapporte 60 gemmes) : Casque de pilote, Auréole, Cornes de diable, Casque à antennes. Passe saison 2, palier 40 : Chapeau de cowboy. Succès Éleveur : Couronne. Chacun a sa carte (série Accessoires de l'extension ; celles de Noël ne sortent des boosters que pendant l'événement).
+**Accessoires** (onglet ACCESSOIRE de l'arsenal) : un accessoire se porte sur l'animal équipé, quel qu'il soit, et ne change que l'apparence. Boutique (2000 crédits ou 150 gemmes) : Lunettes de soleil, Nœud papillon, Haut-de-forme, Chapeau de fête, Casquette, Casque audio, Casquette à hélice (ces quatre-là n'ont pas encore de carte), et pendant Noël le Bonnet de Noël, l'Écharpe de Noël et les Bois de renne. Œufs (un œuf sur trois donne un accessoire, un doublon rapporte 60 gemmes) : Casque de pilote, Auréole, Cornes de diable, Casque à antennes. Passe saison 2, palier 40 : Chapeau de cowboy. Succès Éleveur : Couronne. Chacun a sa carte (série Accessoires de l'extension ; celles de Noël ne sortent des boosters que pendant l'événement).
 
 ## Cartes à collectionner
 
@@ -330,15 +330,17 @@ Les boss gardent leur propre chute. Le skin Champion ne s'obtient qu'en battant 
 
 ## Boutique
 
-La boutique, accessible depuis l'accueil, vend du contenu qu'on ne trouve pas dans le passe de combat : 6 armes exotiques, 5 skins à finition animée et 6 personnages à ulti boostée. Un achat est équipé tout de suite et reste dans l'arsenal.
+La boutique, accessible depuis l'accueil, vend du contenu qu'on ne trouve pas dans le passe de combat : des armes exotiques, des skins à finition animée, des personnages à ulti boostée (dont le Ninja des dunes, le Gobelin et le Zombie), des vaisseaux, des danses, des animaux et leurs accessoires. Un achat est équipé tout de suite et reste dans l'arsenal.
 
-**Du jour** montre quatre offres, les mêmes pour tous les joueurs, renouvelées à minuit ; la première est à -30 %. **Héros**, **Armes**, **Skins** et **Vaisseaux** forment le catalogue permanent ; **Cartes** vend des boosters. **Gemmes** vend des packs de gemmes contre de l'argent réel (Android uniquement, voir « Paiements » plus bas).
+L'écran : à droite, les offres en cartes, chaque catégorie dans sa couleur (onglet et cartes), avec les prix précédés d'une pièce (crédits) ou d'une gemme, dessinées par `scripts/currency_icon.gd` ; à gauche, l'article choisi sur la scène, sa description et les boutons d'achat (jaune pour les crédits, bleu pour les gemmes, vert pour l'argent réel). Les cartes sont dans `scripts/shop_card.gd`, les couleurs des onglets dans `TAB_COLORS` (`scripts/shop_screen.gd`).
+
+**Du jour** montre six offres, les mêmes pour tous les joueurs, renouvelées à minuit ; la première est à -30 %. Les packs pas encore achetés et des boosters complètent l'onglet. **Héros**, **Armes**, **Skins** et **Vaisseaux** forment le catalogue permanent ; **Cartes** vend des boosters, avec les chances de chaque rareté affichées sous la description. **Gemmes** vend des packs de gemmes et **Packs** deux packs à achat unique, contre de l'argent réel (Android uniquement, voir « Paiements » plus bas).
 
 Deux monnaies :
 - les **crédits** se gagnent en jouant : un dixième du score à chaque partie (divisé par deux si tu meurs ou quittes) ;
 - les **gemmes** s'achètent, et se gagnent aussi en petite quantité : 3 par boss vaincu, 10 quand les trois défis du jour sont réussis.
 
-Chaque article se paie au choix en crédits ou en gemmes : personnage 6000 crédits ou 450 gemmes, arme 3500 ou 260, skin 2500 ou 180, vaisseau 8000 ou 600.
+Chaque article se paie au choix en crédits ou en gemmes : personnage 7500 crédits ou 560 gemmes, arme 4500 ou 330, skin 3000 ou 220, vaisseau 10000 ou 750, danse ou accessoire 2000 ou 150, animal 5000 ou 375 (`PRICES` dans `scripts/shop.gd`).
 
 **Articles ULTRA** (en magenta dans la boutique) : nettement plus forts que tout le reste, et trois fois plus chers. En multijoueur, les héros, armes et vaisseaux ULTRA reviennent au niveau des autres, pour qu'un achat ne décide pas du match.
 
@@ -378,13 +380,20 @@ Chaque article se paie au choix en crédits ou en gemmes : personnage 6000 créd
 | Le Parrain | Duel ×2 : 12 ennemis, double dégâts |
 | Ombre des sables | Arrêt du temps ×1,6 : 8 s |
 
-### Paiements (gemmes contre de l'argent réel)
+### Paiements (packs et gemmes contre de l'argent réel)
 
-Le code est prêt (`scripts/billing.gd`), mais l'achat de gemmes reste inactif tant que ces étapes ne sont pas faites. D'ici là, le bouton indique « bientôt sur Android » ; la version web n'aura jamais de paiement.
+Deux sortes de produits, définis dans `scripts/shop.gd` :
+
+- **Packs à achat unique** (`PACKS`) : le **Pack Fondateur** (`pack_founder` : skin, titre et bannière Fondateur, sans effet en jeu) et le **Pack de démarrage** (`pack_starter` : la Kunoichi et 300 gemmes). Achetés une fois, jamais consommés : Google Play les rend après une réinstallation ou sur un autre téléphone, à l'ouverture de la boutique. Les gemmes du pack ne sont données qu'une fois par sauvegarde.
+- **Packs de gemmes** (`GEM_PACKS`) : `gems_100`, `gems_550` et `gems_1200`, rachetables. Les gemmes vivent dans la sauvegarde du téléphone : elles sont perdues si on désinstalle le jeu ou si on change d'appareil, et la boutique le dit avant l'achat.
+
+Comme les gemmes achètent des boosters au contenu aléatoire, la boutique affiche les chances de chaque rareté sous chaque booster (`Cards.odds_text`, calculées à partir des mêmes règles que le tirage) : Google Play l'exige.
+
+Le code est prêt (`scripts/billing.gd`), mais les achats restent inactifs tant que ces étapes ne sont pas faites. D'ici là, le bouton indique « bientôt sur Android » ; la version web n'aura jamais de paiement.
 
 1. Créer un compte Google Play Console (frais unique de 25 $) et un profil de paiement marchand.
 2. Créer l'application avec le nom de paquet de l'APK, et l'envoyer au moins une fois en test interne : Google Play Billing ne fonctionne qu'avec une version distribuée par le Play Store.
-3. Dans « Produits intégrés », créer trois produits gérés : `gems_100`, `gems_550` et `gems_1200`, avec leur prix.
+3. Dans « Produits intégrés », créer cinq produits gérés, avec leur prix : `pack_founder`, `pack_starter`, `gems_100`, `gems_550` et `gems_1200`. Les identifiants doivent être exactement ceux-là.
 4. Installer le plugin [Godot Google Play Billing](https://github.com/godot-sdk-integrations/godot-google-play-billing) (version 3.x) dans `addons/GodotGooglePlayBilling/` et l'activer dans les réglages du projet.
 5. Dans le preset d'export Android, activer `gradle_build/use_gradle_build` ; la CI doit alors installer le modèle de build Android. Signer avec une clé de publication (stockée en secret GitHub), pas la clé de debug.
 6. Ajouter des testeurs de licence dans la Play Console pour acheter sans être débité.

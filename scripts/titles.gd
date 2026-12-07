@@ -49,6 +49,7 @@ const TITLES: Array[Dictionary] = [
 	{"id": "title_capyfan", "name": "Fan de capybara", "gems": 300},
 	{"id": "title_boss", "name": "Le Boss", "gems": 500},
 	{"id": "title_vip", "name": "VIP", "gems": 800},
+	{"id": "title_founder", "name": "Fondateur", "gift": "Pack Fondateur, à la boutique"},
 ]
 
 ## "mode" is the pattern of shaders/banner.gdshader, "colors" its two colors.
@@ -66,6 +67,7 @@ const BANNERS: Array[Dictionary] = [
 	{"id": "banner_ice", "name": "Glace", "mode": 10, "colors": [Color(0.85, 0.97, 1.0), Color(0.2, 0.45, 0.7)], "ach": "christmas"},
 	{"id": "banner_galaxy", "name": "Galaxie", "mode": 2, "colors": [Color(0.8, 0.6, 1.0), Color(0.03, 0.0, 0.12)], "gift": "Succès « Astral » : toutes les cartes cosmiques"},
 	{"id": "banner_sunset", "name": "Couchant", "mode": 11, "colors": [Color(1.0, 0.55, 0.2), Color(0.45, 0.1, 0.45)], "gems": 200},
+	{"id": "banner_founder", "name": "Fondateur", "mode": 9, "colors": [Color(1.0, 0.82, 0.3), Color(0.04, 0.08, 0.3)], "gift": "Pack Fondateur, à la boutique"},
 ]
 const BANNER_SHADER := preload("res://shaders/banner.gdshader")
 
