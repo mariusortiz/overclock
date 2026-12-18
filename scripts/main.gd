@@ -20,6 +20,11 @@ const DAMAGE_VIBRATION_MS := 40
 const PERK_CHOICE_DELAY := 2.0
 const DEATH_SLOW_MOTION := 0.3
 const DEATH_TITLE_TIME := 3.0
+## After a revive: invulnerable this long, and the enemies this close
+## thrown back and stunned.
+const REVIVE_PROTECTION := 3.0
+const REVIVE_BLAST_RADIUS := 9.0
+const REVIVE_STUN := 2.0
 ## The last enemy of a wave falls in slow motion, for this long (real time).
 const WAVE_END_SLOW_MOTION := 0.35
 const WAVE_END_SLOW_TIME := 0.7
@@ -82,6 +87,8 @@ var _mech_done := false
 var _force_mech := false
 ## Test option "--weather=night" (or dusk, rain, fog, storm).
 var _forced_weather := ""
+## Test option "--revive": takes the revive offer by itself, gems given.
+var _auto_revive := false
 
 @onready var player: Player = $Player
 @onready var hud: Hud = $HUD
@@ -98,6 +105,8 @@ func _ready() -> void:
 			first_arena = argument.get_slice("=", 1).to_int()
 		elif argument.begins_with("--weather="):
 			_forced_weather = argument.get_slice("=", 1)
+		elif argument == "--revive":
+			_auto_revive = true
 		elif argument == "--mech":
 			_force_mech = true
 		elif argument == "--raid":
@@ -817,11 +826,45 @@ func _on_player_died() -> void:
 	hud.show_death_title()
 	await get_tree().create_timer(DEATH_TITLE_TIME, true, false, true).timeout
 	Engine.time_scale = 1.0
+	if await _offer_revive():
+		return
 	if Story.is_active():
 		Story.finish(false, 0)
 		get_tree().change_scene_to_file.call_deferred(Story.SCREEN)
 		return
 	_show_results(Hud.Result.DEATH)
+
+
+## The game paused, the player may pay Wallet.REVIVE_GEMS to stand up
+## where they fell, as many times as they like. Not offered without the
+## gems. True when they did.
+func _offer_revive() -> bool:
+	if _auto_revive:
+		Wallet.add_gems(Wallet.REVIVE_GEMS)
+	if Wallet.gems() < Wallet.REVIVE_GEMS:
+		return false
+	get_tree().paused = true
+	hud.show_revive_choice(Wallet.REVIVE_GEMS, Wallet.gems())
+	if _auto_revive:
+		get_tree().create_timer(1.0, true, false, true).timeout.connect(hud.revive_chosen.emit.bind(true))
+	var revive: bool = await hud.revive_chosen
+	get_tree().paused = false
+	if not revive or not Wallet.spend(Wallet.REVIVE_GEMS, Wallet.GEMS_KEY):
+		return false
+	hud.hide_death()
+	player.revive(player.global_position, REVIVE_PROTECTION)
+	# A shockwave: room to breathe.
+	for enemy: Node3D in get_tree().get_nodes_in_group("targets"):
+		var away := enemy.global_position - player.global_position
+		away.y = 0.0
+		if away.length() <= REVIVE_BLAST_RADIUS:
+			enemy.knockback(away.normalized(), 14.0)
+			enemy.stun(REVIVE_STUN)
+	Effects.flash(self, player.global_position + Vector3.UP, Color(1.0, 0.85, 0.2), 10.0, 0.6)
+	Music.play_track(Music.Track.BOSS if hud.is_boss_shown() else _arena.music_track)
+	hud.show_banner("DE RETOUR DANS LA PARTIE")
+	waves.carry_on()
+	return true
 
 
 ## Saves the record, feeds the battle pass and shows the end screen.

@@ -10,6 +10,9 @@ const OWNED_KEY := "owned"
 const CREDITS_PER_SCORE_POINT := 0.1
 const GEMS_PER_BOSS := 3
 const GEMS_FOR_ALL_CHALLENGES := 10
+## Price of a revive after a death (solo waves, story, raid, boss rush), as
+## many times as the player likes.
+const REVIVE_GEMS := 50
 
 
 static func credits() -> int:

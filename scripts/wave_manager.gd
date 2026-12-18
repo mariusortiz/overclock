@@ -60,6 +60,8 @@ var coop_players := 1
 var _to_spawn := 0
 var _alive := 0
 var _stopped := false
+## A wave is on its way (the break before it, or its countdown).
+var _wave_coming := false
 var _boss_pending := false
 var _elite_pending := false
 var _spawn_timer := Timer.new()
@@ -95,6 +97,16 @@ func resume() -> void:
 	_alive = 0
 	_boss_pending = false
 	_start_next_wave(break_duration)
+
+
+## Goes on after stop() where it was: the same wave, or the break before the
+## next one (the player paid to revive).
+func carry_on() -> void:
+	_stopped = false
+	if _to_spawn > 0 or _alive > 0:
+		_spawn_timer.start()
+	elif not _wave_coming:
+		_start_next_wave(break_duration)
 
 
 # --- Difficulty curve -------------------------------------------------------
@@ -172,13 +184,16 @@ func _make_flying(enemy: Enemy) -> void:
 # --- Wave flow --------------------------------------------------------------
 
 func _start_next_wave(delay: float) -> void:
+	_wave_coming = true
 	var counted := 3 if delay >= 3.5 else 0
 	await get_tree().create_timer(delay - counted, false).timeout
 	for seconds in range(counted, 0, -1):
 		if _stopped:
+			_wave_coming = false
 			return
 		countdown.emit(seconds)
 		await get_tree().create_timer(1.0, false).timeout
+	_wave_coming = false
 	if _stopped:
 		return
 	wave += 1

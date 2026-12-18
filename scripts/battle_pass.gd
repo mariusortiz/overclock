@@ -8,6 +8,10 @@ class_name BattlePass
 ## of the first is lost. Season 2 also pays gems ("gems:n"), credits
 ## ("credits:n") and boosters ("booster:kind") between its items, given
 ## as soon as the tier is reached.
+##
+## Each season also has a premium track, bought once with gems
+## (PREMIUM_PRICE): one more reward on every tier. Bought late, it pays at
+## once the premium rewards of the tiers already reached.
 
 const XP_PER_SCORE_POINT := 0.1
 const FIRST_TIER_COST := 260
@@ -61,6 +65,24 @@ const REWARDS_2: Array[String] = [
 ]
 
 
+## Premium tracks, one per season. The tiers of PREMIUM_ITEMS give a shop
+## item (gems instead if it is already owned); the others pay in turn
+## gems, credits and a rare booster (PREMIUM_CYCLE). Over a whole season the
+## premium gems are worth more than the price.
+const PREMIUM_PRICE := 950
+const PREMIUM_KEYS: Array[String] = ["premium_season1", "premium_season2"]
+const PREMIUM_CYCLE: Array[String] = ["gems:60", "credits:600", "booster:rare"]
+const PREMIUM_DUPLICATE_GEMS := 100
+const PREMIUM_ITEMS: Array[Dictionary] = [
+	{5: "dance_dab", 10: "skin_holo", 15: "pet_pig", 20: "acc_sunglasses", 25: "skin_galaxy",
+		30: "dance_windmill", 35: "skin_arcade", 40: "ship_mirage", 45: "skin_plasma", 50: "acc_headphones",
+		55: "pet_llama", 60: "skin_emerald", 65: "acc_tophat", 70: "ship_wasp", 77: "ronin"},
+	{5: "dance_chicken", 10: "skin_glitch", 15: "acc_cap", 20: "pet_slime", 25: "skin_nebula",
+		30: "dance_spin", 35: "skin_thunder", 40: "ship_bastion", 45: "skin_magma", 50: "acc_propeller",
+		55: "pet_drone", 60: "skin_prism", 65: "skin_lagoon", 70: "sand_ghost"},
+]
+
+
 static func rewards(season: int) -> Array[String]:
 	return REWARDS if season == 0 else REWARDS_2
 
@@ -106,6 +128,45 @@ static func add_xp(amount: int, season := -1) -> Array[String]:
 		for reward in rewards(index).slice(before, progress(index).tier):
 			if not _pay(reward) and not Loadout.find(reward).is_empty():
 				unlocked.append(reward)
+		unlocked.append_array(_pay_premium(index, before, progress(index).tier))
+	return unlocked
+
+
+static func has_premium(season: int) -> bool:
+	return SaveData.load_progress(PREMIUM_KEYS[season], false)
+
+
+## The premium reward of a tier (1-based).
+static func premium_reward(season: int, tier: int) -> String:
+	var item: String = PREMIUM_ITEMS[season].get(tier, "")
+	return item if item != "" else PREMIUM_CYCLE[(tier - 1) % PREMIUM_CYCLE.size()]
+
+
+## Buys a season's premium track with gems, and pays the premium rewards
+## of the tiers already reached. False, changing nothing, if already bought
+## or too few gems.
+static func buy_premium(season: int) -> bool:
+	if has_premium(season) or not Wallet.spend(PREMIUM_PRICE, Wallet.GEMS_KEY):
+		return false
+	SaveData.save_progress(PREMIUM_KEYS[season], true)
+	_pay_premium(season, 0, progress(season).tier)
+	return true
+
+
+## Pays the premium rewards of tiers `from` + 1 to `to`, if the season's
+## premium track is bought. Returns the Loadout items it gave.
+static func _pay_premium(season: int, from: int, to: int) -> Array[String]:
+	var unlocked: Array[String] = []
+	if not has_premium(season):
+		return unlocked
+	for tier in range(from + 1, to + 1):
+		var reward := premium_reward(season, tier)
+		if _pay(reward):
+			continue
+		if not Wallet.give(reward):
+			Wallet.add_gems(PREMIUM_DUPLICATE_GEMS)
+		elif not Loadout.find(reward).is_empty():
+			unlocked.append(reward)
 	return unlocked
 
 

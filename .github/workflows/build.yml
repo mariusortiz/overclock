@@ -95,6 +95,8 @@ jobs:
           done
           # The new modes: boss rush, raid with its bots, battle royale, pet race.
           godot --headless --fixed-fps 60 --quit-after 1800 res://scenes/main.tscn -- --rush 2>&1 | tee -a run.log
+          # Revives: the player dies, pays the gems and stands up again, over and over.
+          godot --headless --fixed-fps 60 --quit-after 2400 res://scenes/main.tscn -- --start-wave=9 --revive 2>&1 | tee -a run.log
           godot --headless --fixed-fps 60 --quit-after 2400 res://scenes/main.tscn -- --raid 2>&1 | tee -a run.log
           godot --headless --fixed-fps 60 --quit-after 3600 res://scenes/battle_royale.tscn -- --drop=0 2>&1 | tee -a run.log
           godot --headless --fixed-fps 60 --quit-after 1800 res://scenes/pet_race.tscn -- --bet=0 2>&1 | tee -a run.log

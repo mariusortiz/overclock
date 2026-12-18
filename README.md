@@ -250,6 +250,8 @@ Dans toutes les arènes, d'autres ennemis se mêlent aux vagues. À partir de la
 
 Après chaque boss, avant de partir vers l'arène suivante, le jeu propose de rentrer au menu. Rentrer encaisse toute l'XP de la partie ; mourir plus loin n'en rapporte que la moitié.
 
+**Revivre.** Après une mort en solo (vagues, histoire, raid, boss rush), le jeu se fige et propose de **revivre pour 50 gemmes** : le héros se relève là où il est tombé, avec toute sa vie, trois secondes d'invulnérabilité, et une onde de choc repousse et étourdit les ennemis proches. La vague reprend où elle en était. On peut revivre autant de fois qu'on veut, tant qu'on a les gemmes ; sans elles, la proposition n'apparaît pas. ABANDONNER mène à l'écran de fin habituel. Le prix est `REVIVE_GEMS` dans `scripts/wallet.gd` ; l'option de test `--revive` accepte toute seule, gemmes offertes. En coop, rien ne change : ce sont les équipiers qui relèvent.
+
 Une mini-carte en haut à gauche montre les ennemis en rouge (les boss en plus gros) et les power-ups dans leur couleur.
 
 ## Ultis
@@ -275,6 +277,8 @@ Chaque personnage a une capacité ultime. Sa jauge, affichée au-dessus des muni
 ## Passe de combat
 
 Chaque partie rapporte de l'XP (un dixième du score, divisé par deux si tu meurs). Le passe compte 77 paliers, permanents et gratuits : les 30 premiers coûtent de plus en plus cher, les 47 suivants (le reste des armes à feu, cinq lames, puis sept vaisseaux) 1000 XP chacun. Chaque palier débloque un personnage, une arme, une arme de corps à corps ou un skin d'arme. Le Soldat, le Blaster, le Couteau et le skin Standard sont disponibles dès le départ. L'ordre des récompenses est dans `scripts/battle_pass.gd`.
+
+**Passe Premium.** Chaque saison a aussi une piste Premium, sous la piste gratuite, qui s'achète une fois pour **950 gemmes** (bouton au-dessus des paliers, deux appuis pour confirmer). Elle ajoute une récompense à chaque palier : tous les cinq paliers un article de la boutique (danses, skins animés, animaux, accessoires, vaisseaux, et un héros au dernier palier : Ronin en saison 1, Ombre des sables en saison 2), et entre les deux, à tour de rôle, 60 gemmes, 600 crédits et un booster rare. Sur une saison entière, les gemmes de la piste rapportent plus que son prix (1260 en saison 1, 1140 en saison 2). Achetée en cours de route, elle donne tout de suite les récompenses Premium des paliers déjà atteints ; un article déjà possédé est remplacé par 100 gemmes. La piste gratuite ne change pas. Contenu et prix : `PREMIUM_ITEMS`, `PREMIUM_CYCLE` et `PREMIUM_PRICE` dans `scripts/battle_pass.gd`. Comme le reste des gemmes, le passe Premium se paiera en argent réel quand les packs de gemmes seront actifs sur Android.
 
 ## Arsenal
 

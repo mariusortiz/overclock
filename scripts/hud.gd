@@ -12,6 +12,8 @@ signal dance_chosen(index: int)
 signal perk_chosen(type: Perk.Type)
 ## Answer to the choice offered after a boss: go on, or go home with the XP.
 signal exit_chosen(leave: bool)
+## Answer to the offer made after a death: revive for gems, or give up.
+signal revive_chosen(revive: bool)
 
 ## How a game ended.
 ## TEAM_WIN and DEFEAT end a team mode (zone capture).
@@ -28,6 +30,9 @@ var _game_over := false
 var _flash_tween: Tween
 var _banner_tween: Tween
 var _perk_options: Array = []
+var _revive_choice := Control.new()
+var _revive_button := Button.new()
+var _revive_info := Label.new()
 var _hint := Label.new()
 var _health_number := Label.new()
 var _dance_wheel := Control.new()
@@ -91,6 +96,7 @@ func _ready() -> void:
 	_build_hint()
 	_build_dance_wheel()
 	_build_low_health()
+	_build_revive_choice()
 	_hurt_marks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hurt_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hurt_marks)
@@ -445,6 +451,81 @@ func show_death_title() -> void:
 	touch_controls.process_mode = Node.PROCESS_MODE_DISABLED
 	reticle.visible = false
 	_death_title.visible = true
+
+
+## After the death title: revive for `price` gems (the player has `gems`),
+## or give up and see the results. The answer comes as revive_chosen.
+func show_revive_choice(price: int, gems: int) -> void:
+	_death_title.visible = false
+	_revive_info.text = "Tu as %d gemmes" % gems
+	_revive_button.text = "REVIVRE\n\n%d gemmes\n\nToute ta vie, là où tu es tombé" % price
+	_revive_choice.visible = true
+
+
+func _on_revive_button_pressed(revive: bool) -> void:
+	_revive_choice.visible = false
+	revive_chosen.emit(revive)
+
+
+## Back in the game after a revive: the HUD of a game in progress again.
+func hide_death() -> void:
+	_game_over = false
+	_death_title.visible = false
+	pause_menu.enabled = true
+	_pause_button.visible = true
+	touch_controls.visible = _is_touch
+	touch_controls.process_mode = Node.PROCESS_MODE_INHERIT
+	reticle.visible = true
+
+
+func is_boss_shown() -> bool:
+	return _boss_bar.visible
+
+
+## The panel of show_revive_choice, built like the choice after a boss. It
+## works while the game is paused.
+func _build_revive_choice() -> void:
+	_revive_choice.process_mode = Node.PROCESS_MODE_ALWAYS
+	_revive_choice.visible = false
+	_revive_choice.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.7)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_revive_choice.add_child(dim)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_revive_choice.add_child(center)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 24)
+	center.add_child(box)
+	var title := Label.new()
+	title.text = "ÉLIMINÉ"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 64)
+	title.add_theme_color_override("font_color", Color(1.0, 0.2, 0.15))
+	box.add_child(title)
+	_revive_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_revive_info.add_theme_font_size_override("font_size", 24)
+	_revive_info.add_theme_color_override("font_color", Color(0.7, 0.8, 1.0))
+	box.add_child(_revive_info)
+	var options := HBoxContainer.new()
+	options.alignment = BoxContainer.ALIGNMENT_CENTER
+	options.add_theme_constant_override("separation", 24)
+	box.add_child(options)
+	var give_up := Button.new()
+	give_up.text = "ABANDONNER\n\nVoir les résultats"
+	for button: Button in [_revive_button, give_up]:
+		button.custom_minimum_size = Vector2(440, 240)
+		button.add_theme_font_size_override("font_size", 26)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		options.add_child(button)
+	_revive_button.add_theme_color_override("font_color", ULTIMATE_READY_COLOR)
+	_revive_button.pressed.connect(_on_revive_button_pressed.bind(true))
+	give_up.pressed.connect(_on_revive_button_pressed.bind(false))
+	add_child(_revive_choice)
+	move_child(_revive_choice, pause_menu.get_index())
 
 
 ## `unlocked` lists the names of the rewards just earned. A victory
