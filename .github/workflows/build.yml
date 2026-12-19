@@ -268,3 +268,106 @@ jobs:
             sleep $((attempt * 10))
           done
           exit 1
+
+  # Can the Play Store bundle be built? Only with the upload key's secrets
+  # (secrets cannot be read in a job's "if").
+  play-bundle-check:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::ANDROID_UPLOAD_KEYSTORE_BASE64 secret missing, no Play Store bundle"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The Play Store bundle (AAB, preset "Android AAB": Gradle build, API 36),
+  # signed with the upload key from the secrets. It stays in this run's
+  # artifacts, never on the public site: download it from the run's page and
+  # upload it in the Play Console. Google Play App Signing re-signs it with
+  # the app signing key.
+  play-bundle:
+    needs: play-bundle-check
+    if: needs.play-bundle-check.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The whole history: the version code is the number of commits.
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Godot and export templates
+        run: |
+          tag="${GODOT_VERSION}-${GODOT_RELEASE}"
+          base="https://github.com/godotengine/godot/releases/download/${tag}"
+          curl -fsSL -o godot.zip "${base}/Godot_v${tag}_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "${base}/Godot_v${tag}_export_templates.tpz"
+          unzip -q godot.zip
+          sudo mv "Godot_v${tag}_linux.x86_64" /usr/local/bin/godot
+          tpl_dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}"
+          mkdir -p "$tpl_dir"
+          unzip -q templates.tpz 'templates/android_*' 'templates/version.txt' -d tpl
+          mv tpl/templates/* "$tpl_dir/"
+          rm -rf godot.zip templates.tpz tpl
+
+      - name: Configure Android SDK
+        run: |
+          minor="${GODOT_VERSION%.*}"
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-${minor}.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${GITHUB_WORKSPACE}/ci/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Import assets
+        run: godot --headless --import
+
+      - name: Export the signed AAB
+        id: export
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/upload.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          trap 'rm -f "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"
+          # Each upload to the Play Store needs a higher version code: the
+          # number of commits, which only grows on main.
+          code=$(git rev-list --count HEAD)
+          sed -i "/^\[preset.2.options\]/,/^\[/ s/^version\/code=.*/version\/code=${code}/" export_presets.cfg
+          grep -q "^version/code=${code}$" export_presets.cfg
+          echo "code=${code}" >> "$GITHUB_OUTPUT"
+          mkdir -p build
+          # The Gradle build template is installed here, matching this Godot version.
+          godot --headless --install-android-build-template --export-release "Android AAB" build/overclock.aab
+          test -f build/overclock.aab
+          # Signed? ("jarsigner -verify" also succeeds on an unsigned file.)
+          jarsigner -verify build/overclock.aab | grep -q "^jar verified"
+          ls -lh build/overclock.aab
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: overclock-play-${{ steps.export.outputs.code }}
+          path: build/overclock.aab
+          retention-days: 30

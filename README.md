@@ -384,6 +384,22 @@ Chaque article se paie au choix en crédits ou en gemmes : personnage 7500 créd
 | Le Parrain | Duel ×2 : 12 ennemis, double dégâts |
 | Ombre des sables | Arrêt du temps ×1,6 : 8 s |
 
+### Version Play Store (AAB)
+
+Le Play Store veut un AAB signé avec la clé d'envoi, pas un APK. Le preset d'export **Android AAB** (`export_presets.cfg`) le produit : build Gradle, API 36 visée (`gradle_build/target_sdk`, au-dessus des 35 par défaut de Godot 4.5.1 : Godot prévient, le build passe), arm64 seulement, comme l'APK. Le preset **Android** de l'APK de test ne change pas.
+
+Dans la CI, le job `play-bundle` le construit à chaque push sur `main` (ou lancement manuel), si les trois secrets de la clé d'envoi existent ; sinon il est sauté avec un avertissement. Il installe le modèle de build Android de la version de Godot de la CI (`--install-android-build-template` ; le dossier `android/` n'est pas versionné), signe avec la clé lue dans les secrets, vérifie la signature et range `overclock.aab` dans les **artefacts du run** (nommés `overclock-play-<numéro>`, gardés 30 jours) : rien ne part sur le site. Le numéro de version (`version/code`) est le nombre de commits, qui grandit à chaque commit sur `main` : le Play Store refuse un numéro déjà envoyé. Pour cette raison, on ne réécrit jamais l'historique de `main` (ni rebase ni push forcé) : le nombre de commits redescendrait, et Google refuserait les envois suivants.
+
+| Secret GitHub | Contenu |
+|---|---|
+| `ANDROID_UPLOAD_KEYSTORE_BASE64` | le fichier de la clé d'envoi, en base64 |
+| `ANDROID_UPLOAD_KEY_ALIAS` | l'alias de la clé |
+| `ANDROID_UPLOAD_KEY_PASSWORD` | son mot de passe (le même pour le fichier et la clé) |
+
+La clé d'envoi ne sert qu'à prouver que l'envoi vient de nous : Google Play App Signing re-signe l'app avec sa propre clé. Perdue, elle se remplace par une demande dans la Play Console, mais il faut en garder une copie hors de l'ordinateur. Le nom de paquet de la version Play Store, `com.overclock.game`, devient définitif au premier envoi. L'APK de test garde `com.mariusortiz.overclock` : changer le sien ferait perdre leur sauvegarde à ceux qui l'ont installé. Les deux s'installent donc côte à côte, comme deux apps distinctes.
+
+Pour essayer en local : Java 17, le SDK Android et les modèles d'export de Godot 4.5.1, puis `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `…_USER` et `…_PASSWORD` dans l'environnement et `godot --headless --install-android-build-template --export-release "Android AAB" build/overclock.aab`.
+
 ### Paiements (packs et gemmes contre de l'argent réel)
 
 Deux sortes de produits, définis dans `scripts/shop.gd` :
@@ -399,7 +415,7 @@ Le code est prêt (`scripts/billing.gd`), mais les achats restent inactifs tant 
 2. Créer l'application avec le nom de paquet de l'APK, et l'envoyer au moins une fois en test interne : Google Play Billing ne fonctionne qu'avec une version distribuée par le Play Store.
 3. Dans « Produits intégrés », créer cinq produits gérés, avec leur prix : `pack_founder`, `pack_starter`, `gems_100`, `gems_550` et `gems_1200`. Les identifiants doivent être exactement ceux-là.
 4. Installer le plugin [Godot Google Play Billing](https://github.com/godot-sdk-integrations/godot-google-play-billing) (version 3.x) dans `addons/GodotGooglePlayBilling/` et l'activer dans les réglages du projet.
-5. Dans le preset d'export Android, activer `gradle_build/use_gradle_build` ; la CI doit alors installer le modèle de build Android. Signer avec une clé de publication (stockée en secret GitHub), pas la clé de debug.
+5. Activer le plugin dans le preset **Android AAB** (build Gradle et clé d'envoi déjà en place, voir « Version Play Store »).
 6. Ajouter des testeurs de licence dans la Play Console pour acheter sans être débité.
 
 Limite : les achats sont vérifiés par Google sur le téléphone, sans serveur de vérification. C'est suffisant pour un jeu solo, mais un joueur déterminé peut tricher sur sa propre sauvegarde.

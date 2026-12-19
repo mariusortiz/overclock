@@ -6,3 +6,7 @@ build/
 # Release keys must never be committed (ci/debug.keystore is a public debug key on purpose)
 *.jks
 release.keystore
+
+# Android build template (Gradle), installed by the Play Store export
+# (--install-android-build-template) to match the Godot version: not versioned
+android/
