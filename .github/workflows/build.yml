@@ -311,6 +311,7 @@ jobs:
           java-version: "17"
 
       - name: Install Godot and export templates
+        id: godot
         run: |
           tag="${GODOT_VERSION}-${GODOT_RELEASE}"
           base="https://github.com/godotengine/godot/releases/download/${tag}"
@@ -323,6 +324,18 @@ jobs:
           unzip -q templates.tpz 'templates/android_*' 'templates/version.txt' -d tpl
           mv tpl/templates/* "$tpl_dir/"
           rm -rf godot.zip templates.tpz tpl
+          # Fingerprint of the Gradle build template, for the cache key below.
+          echo "template=$(sha256sum "$tpl_dir/android_source.zip" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # Gradle and its dependencies come from Maven Central, which sometimes
+      # answers 429 to GitHub runners: keep them between runs. Same Godot,
+      # same template, same dependencies.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-godot-${{ env.GODOT_VERSION }}-${{ steps.godot.outputs.template }}
 
       - name: Configure Android SDK
         run: |
